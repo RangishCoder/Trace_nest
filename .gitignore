@@ -1,0 +1,42 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+*.directory
+
+# Java / Maven
+target/
+*.class
+*.bluej
+*.jraw
+.mtj.tmp/
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# Database files
+tracenest-backend/tracenest-db*
+tracenest-db*
+*.db
+*.mv.db
+*.trace.db
+
+# IDEs and Editors
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

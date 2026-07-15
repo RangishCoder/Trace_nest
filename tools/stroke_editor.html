@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TraceNest – Stroke Editor v2</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e0e0e0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+header { background: #1a1d27; padding: 10px 20px; display: flex; align-items: center; gap: 16px; border-bottom: 1px solid #2a2d3e; flex-shrink: 0; }
+header h1 { font-size: 17px; color: #7c6aff; font-weight: 700; }
+.save-indicator { font-size: 11px; color: #22c55e; background: #0d2818; padding: 3px 8px; border-radius: 10px; border: 1px solid #22c55e44; }
+
+.letter-bar { background: #13151f; padding: 6px 14px; display: flex; gap: 5px; flex-wrap: wrap; border-bottom: 1px solid #2a2d3e; flex-shrink: 0; }
+.letter-btn { background: #1e2133; border: 1px solid #2a2d3e; color: #ccc; padding: 5px 11px; border-radius: 7px; cursor: pointer; font-size: 22px; font-family: 'Noto Sans Tamil', serif; transition: all .15s; position: relative; }
+.letter-btn:hover { background: #2a2d4a; border-color: #7c6aff; }
+.letter-btn.active { background: #7c6aff; border-color: #7c6aff; color: #fff; }
+.letter-btn.has-data::after { content: '✓'; position: absolute; top: -4px; right: -4px; background: #22c55e; color: #fff; font-size: 9px; width: 13px; height: 13px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: sans-serif; }
+
+.main { display: flex; flex: 1; overflow: hidden; }
+
+/* ── LEFT PANEL ── */
+.left { flex: 0 0 530px; padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+
+.canvas-wrap { position: relative; width: 490px; height: 490px; border: 2px solid #3a3d5e; border-radius: 12px; overflow: hidden; background: #fff; cursor: crosshair; flex-shrink: 0; }
+canvas { position: absolute; top: 0; left: 0; }
+
+/* Opacity slider row */
+.slider-row { display: flex; align-items: center; gap: 10px; background: #1a1d27; border-radius: 8px; padding: 8px 12px; border: 1px solid #2a2d3e; }
+.slider-row label { font-size: 12px; color: #aaa; white-space: nowrap; }
+input[type=range] { flex: 1; accent-color: #7c6aff; }
+.slider-val { font-size: 12px; color: #7c6aff; font-weight: 700; width: 32px; text-align: right; }
+
+.controls { display: flex; gap: 7px; flex-wrap: wrap; }
+.btn { padding: 7px 14px; border-radius: 8px; border: none; cursor: pointer; font-size: 12px; font-weight: 600; transition: all .15s; }
+.btn-purple { background: #7c6aff; color: #fff; } .btn-purple:hover { background: #6a55ee; }
+.btn-red    { background: #ff4d6d; color: #fff; } .btn-red:hover    { background: #e03358; }
+.btn-gray   { background: #2a2d4a; color: #ccc; border: 1px solid #3a3d5a; } .btn-gray:hover { background: #363966; }
+.btn-green  { background: #22c55e; color: #fff; } .btn-green:hover  { background: #16a34a; }
+.btn-orange { background: #f59e0b; color: #000; } .btn-orange:hover { background: #d97706; }
+
+.stroke-list { background: #1a1d27; border-radius: 8px; padding: 8px 10px; border: 1px solid #2a2d3e; max-height: 110px; overflow-y: auto; }
+.stroke-list h4 { font-size: 11px; color: #666; margin-bottom: 5px; text-transform: uppercase; letter-spacing: .5px; }
+.stroke-item { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 5px; font-size: 12px; margin-bottom: 3px; }
+.stroke-item.cur { background: #2a2d4a; border: 1px solid #7c6aff44; }
+.sdot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+.info-row { font-size: 11px; color: #666; display: flex; gap: 12px; }
+.info-row span { color: #9988ff; font-weight: 600; }
+
+/* ── RIGHT PANEL ── */
+.right { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-y: auto; }
+
+.pbox { background: #1a1d27; border-radius: 10px; border: 1px solid #2a2d3e; overflow: hidden; flex-shrink: 0; }
+.pbox-head { font-size: 12px; color: #777; padding: 8px 12px; border-bottom: 1px solid #2a2d3e; background: #13151f; display: flex; align-items: center; justify-content: space-between; }
+.pbox-head .right-btns { display: flex; gap: 6px; }
+
+.code { font-family: 'Consolas', monospace; font-size: 11.5px; padding: 12px; overflow-y: auto; white-space: pre; line-height: 1.65; }
+.dart-out  { color: #a8d8a8; background: #0d1117; max-height: 240px; }
+.json-out  { color: #f0c070; background: #0d1117; max-height: 180px; }
+.summ-out  { color: #ccc;    background: #0d1117; max-height: 130px; }
+
+.copy-row { display: flex; gap: 7px; align-items: center; padding: 8px 12px; border-top: 1px solid #2a2d3e; }
+.status { font-size: 11px; color: #22c55e; }
+
+.tip { font-size: 11px; color: #666; background: #13151f; padding: 7px 10px; border-radius: 6px; border-left: 3px solid #7c6aff; }
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<header>
+  <h1>🖊 TraceNest Stroke Editor v2</h1>
+  <div class="save-indicator" id="saveInd">💾 Auto-saved</div>
+  <div style="flex:1"></div>
+  <div class="info-row">
+    Letter: <span id="curLetLabel">அ</span> &nbsp;|&nbsp;
+    Stroke: <span id="curStrkLabel">1</span> &nbsp;|&nbsp;
+    Points: <span id="curPtLabel">0</span>
+  </div>
+</header>
+
+<div class="letter-bar" id="letterBar"></div>
+
+<div class="main">
+
+  <!-- ══ LEFT ══ -->
+  <div class="left">
+
+    <div class="canvas-wrap" id="cWrap">
+      <canvas id="bgC" width="490" height="490"></canvas>
+      <canvas id="drC" width="490" height="490"></canvas>
+    </div>
+
+    <!-- Opacity slider -->
+    <div class="slider-row">
+      <label>Letter opacity</label>
+      <input type="range" id="opSlider" min="5" max="95" value="40" oninput="onOpacity(this.value)">
+      <span class="slider-val" id="opVal">40%</span>
+      <label style="margin-left:12px">Grid</label>
+      <input type="range" id="gridSlider" min="0" max="80" value="30" oninput="redraw()">
+      <span class="slider-val" id="gridVal">30%</span>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-purple" onclick="newStroke()">➕ New Stroke</button>
+      <button class="btn btn-gray"   onclick="undoPoint()">↩ Undo</button>
+      <button class="btn btn-gray"   onclick="clearLetter()">🗑 Clear Letter</button>
+      <button class="btn btn-red"    onclick="clearAll()">⚠ Clear All</button>
+    </div>
+
+    <div class="stroke-list">
+      <h4>Strokes for this letter</h4>
+      <div id="strokeListEl"></div>
+    </div>
+
+    <div class="tip">
+      💡 Click on the canvas to place waypoints along each stroke. Click <b>➕ New Stroke</b> before drawing the next stroke.  Aim for 8–18 points per stroke. All data auto-saves to your browser.
+    </div>
+  </div>
+
+  <!-- ══ RIGHT ══ -->
+  <div class="right">
+
+    <div class="pbox">
+      <div class="pbox-head">
+        📋 Dart Code — current letter
+        <div class="right-btns">
+          <button class="btn btn-purple" onclick="copyDart()" style="padding:4px 10px;font-size:11px">📋 Copy</button>
+        </div>
+      </div>
+      <div class="code dart-out" id="dartOut">// Draw strokes to generate Dart code…</div>
+      <div class="copy-row"><span class="status" id="dSt"></span></div>
+    </div>
+
+    <div class="pbox">
+      <div class="pbox-head">
+        💾 JSON — all letters (download &amp; drag to AI)
+        <div class="right-btns">
+          <button class="btn btn-green"  onclick="exportJSON()" style="padding:4px 10px;font-size:11px">⬇ Download</button>
+          <button class="btn btn-gray"   onclick="copyJSON()"   style="padding:4px 10px;font-size:11px">📋 Copy</button>
+        </div>
+      </div>
+      <div class="code json-out" id="jsonOut">// No data yet…</div>
+      <div class="copy-row"><span class="status" id="jSt"></span></div>
+    </div>
+
+    <div class="pbox">
+      <div class="pbox-head">📊 All Letters Progress</div>
+      <div class="code summ-out" id="summOut">No data yet…</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════
+const LETTERS = [
+  {id:'a',  tamil:'அ', rom:'a' }, {id:'aa', tamil:'ஆ', rom:'aa'},
+  {id:'i',  tamil:'இ', rom:'i' }, {id:'ii', tamil:'ஈ', rom:'ii'},
+  {id:'u',  tamil:'உ', rom:'u' }, {id:'uu', tamil:'ஊ', rom:'uu'},
+  {id:'e',  tamil:'எ', rom:'e' }, {id:'ee', tamil:'ஏ', rom:'ee'},
+  {id:'ai', tamil:'ஐ', rom:'ai'}, {id:'o',  tamil:'ஒ', rom:'o' },
+  {id:'oo', tamil:'ஓ', rom:'oo'}, {id:'au', tamil:'ஔ', rom:'au'},
+  {id:'k',  tamil:'க்', rom:'ik'}, {id:'ng', tamil:'ங்', rom:'ing'},
+  {id:'c',  tamil:'ச்', rom:'ich'}, {id:'ny', tamil:'ஞ்', rom:'inj'},
+  {id:'t',  tamil:'ட்', rom:'it'}, {id:'nn', tamil:'ண்', rom:'inn'},
+  {id:'th', tamil:'த்', rom:'ith'}, {id:'n',  tamil:'ந்', rom:'in'},
+  {id:'p',  tamil:'ப்', rom:'ip'}, {id:'m',  tamil:'ம்', rom:'im'},
+  {id:'y',  tamil:'ய்', rom:'iy'}, {id:'r',  tamil:'ர்', rom:'ir'},
+  {id:'l',  tamil:'ல்', rom:'il'}, {id:'v',  tamil:'வ்', rom:'iv'},
+  {id:'z',  tamil:'ழ்', rom:'izh'}, {id:'ll', tamil:'ள்', rom:'ill'},
+  {id:'rr', tamil:'ற்', rom:'irr'}, {id:'n2', tamil:'ன்', rom:'in2'},
+];
+
+const COLORS = ['#7c6aff','#ff6b9d','#22c55e','#f59e0b','#06b6d4','#ec4899','#84cc16','#f97316'];
+const SZ = 490;
+const STORE_KEY = 'tracenest_strokes_v2';
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let allData  = {};      // { id: [[{x,y},…],…] }
+let curId    = 'a';
+let curStrks = [[]];    // current letter strokes
+let letterOpacity = 0.40;
+
+const bgC = document.getElementById('bgC');
+const drC = document.getElementById('drC');
+const bgX = bgC.getContext('2d');
+const drX = drC.getContext('2d');
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+function init() {
+  loadFromStorage();
+
+  const bar = document.getElementById('letterBar');
+  LETTERS.forEach(l => {
+    const b = document.createElement('button');
+    b.className = 'letter-btn' + (l.id === curId ? ' active' : '');
+    b.textContent = l.tamil;
+    b.title = l.rom;
+    b.id = 'lb-' + l.id;
+    b.onclick = () => selectLetter(l.id);
+    bar.appendChild(b);
+  });
+
+  drC.addEventListener('click', onCanvasClick);
+
+  // grid slider display sync
+  document.getElementById('gridSlider').addEventListener('input', function() {
+    document.getElementById('gridVal').textContent = this.value + '%';
+    redraw();
+  });
+
+  selectLetter('a');
+}
+
+// ═══════════════════════════════════════════
+// STORAGE
+// ═══════════════════════════════════════════
+function saveToStorage() {
+  allData[curId] = JSON.parse(JSON.stringify(curStrks));
+  localStorage.setItem(STORE_KEY, JSON.stringify(allData));
+  const ind = document.getElementById('saveInd');
+  ind.textContent = '💾 Saved ' + new Date().toLocaleTimeString();
+  updateDotBadges();
+}
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) allData = JSON.parse(raw);
+  } catch(e) { allData = {}; }
+}
+
+// ═══════════════════════════════════════════
+// LETTER SELECTION
+// ═══════════════════════════════════════════
+function selectLetter(id) {
+  saveToStorage();
+  document.getElementById('lb-' + curId)?.classList.remove('active');
+  curId = id;
+  document.getElementById('lb-' + id)?.classList.add('active');
+
+  const saved = allData[id];
+  curStrks = saved && saved.length ? JSON.parse(JSON.stringify(saved)) : [[]];
+
+  const l = LETTERS.find(x => x.id === id);
+  document.getElementById('curLetLabel').textContent = l?.tamil || id;
+  redraw();
+  refreshUI();
+}
+
+// ═══════════════════════════════════════════
+// CANVAS CLICK
+// ═══════════════════════════════════════════
+function onCanvasClick(e) {
+  const r  = drC.getBoundingClientRect();
+  const nx = +((e.clientX - r.left)  / SZ).toFixed(4);
+  const ny = +((e.clientY - r.top)   / SZ).toFixed(4);
+  curStrks[curStrks.length - 1].push({x: nx, y: ny});
+  redraw();
+  refreshUI();
+  saveToStorage();
+}
+
+// ═══════════════════════════════════════════
+// CONTROLS
+// ═══════════════════════════════════════════
+function newStroke() {
+  if (curStrks[curStrks.length-1].length === 0) return;
+  curStrks.push([]);
+  redraw(); refreshUI(); saveToStorage();
+}
+
+function undoPoint() {
+  const s = curStrks[curStrks.length-1];
+  if (s.length > 0) { s.pop(); }
+  else if (curStrks.length > 1) { curStrks.pop(); }
+  redraw(); refreshUI(); saveToStorage();
+}
+
+function clearLetter() {
+  if (!confirm('Clear all strokes for this letter?')) return;
+  curStrks = [[]];
+  redraw(); refreshUI(); saveToStorage();
+}
+
+function clearAll() {
+  if (!confirm('Clear ALL letters? Cannot be undone.')) return;
+  allData = {}; curStrks = [[]];
+  localStorage.removeItem(STORE_KEY);
+  redraw(); refreshUI(); updateDotBadges();
+}
+
+function onOpacity(v) {
+  letterOpacity = v / 100;
+  document.getElementById('opVal').textContent = v + '%';
+  redraw();
+}
+
+// ═══════════════════════════════════════════
+// DRAWING
+// ═══════════════════════════════════════════
+function redraw() {
+  drawBg();
+  drawStrokes();
+}
+
+function drawBg() {
+  bgX.clearRect(0,0,SZ,SZ);
+  // White canvas
+  bgX.fillStyle = '#fff';
+  bgX.fillRect(0,0,SZ,SZ);
+
+  // Grid
+  const gridAlpha = parseInt(document.getElementById('gridSlider').value) / 100;
+  bgX.save();
+  bgX.globalAlpha = gridAlpha;
+  bgX.strokeStyle = '#aaa';
+  bgX.lineWidth = 0.5;
+  for (let i = 1; i < 10; i++) {
+    const p = SZ / 10 * i;
+    bgX.beginPath(); bgX.moveTo(p,0);  bgX.lineTo(p,SZ);  bgX.stroke();
+    bgX.beginPath(); bgX.moveTo(0,p);  bgX.lineTo(SZ,p);  bgX.stroke();
+  }
+  // Bold center lines
+  bgX.strokeStyle = '#888'; bgX.lineWidth = 1;
+  bgX.beginPath(); bgX.moveTo(SZ/2,0); bgX.lineTo(SZ/2,SZ); bgX.stroke();
+  bgX.beginPath(); bgX.moveTo(0,SZ/2); bgX.lineTo(SZ,SZ/2); bgX.stroke();
+  bgX.restore();
+
+  // Tamil letter — auto-fit to canvas with padding
+  const l = LETTERS.find(x => x.id === curId);
+  if (l) {
+    bgX.save();
+    bgX.globalAlpha = letterOpacity;
+    bgX.fillStyle   = '#1a1a8c';
+    bgX.textAlign    = 'center';
+    bgX.textBaseline = 'middle';
+
+    // Auto-scale: start at 85%, shrink until text fits within 90% of canvas
+    const maxW = SZ * 0.90;
+    const maxH = SZ * 0.85;
+    let fs = Math.floor(SZ * 0.85);
+    bgX.font = `bold ${fs}px 'Noto Sans Tamil', serif`;
+    let metrics = bgX.measureText(l.tamil);
+    let textW = metrics.width;
+    let textH = (metrics.actualBoundingBoxAscent || fs * 0.8) +
+                (metrics.actualBoundingBoxDescent || fs * 0.2);
+
+    // Shrink font until both width AND height fit
+    while ((textW > maxW || textH > maxH) && fs > 60) {
+      fs -= 8;
+      bgX.font = `bold ${fs}px 'Noto Sans Tamil', serif`;
+      metrics = bgX.measureText(l.tamil);
+      textW = metrics.width;
+      textH = (metrics.actualBoundingBoxAscent || fs * 0.8) +
+              (metrics.actualBoundingBoxDescent || fs * 0.2);
+    }
+
+    bgX.fillText(l.tamil, SZ / 2, SZ / 2);
+    bgX.restore();
+  }
+
+  // Axis labels
+  bgX.fillStyle = '#bbb'; bgX.font = '9px monospace'; bgX.textAlign = 'center';
+  for (let i = 0; i <= 10; i += 2) {
+    bgX.fillText((i/10).toFixed(1), SZ/10*i, 9);
+  }
+}
+
+function drawStrokes() {
+  drX.clearRect(0,0,SZ,SZ);
+  const ai = curStrks.length - 1;
+
+  curStrks.forEach((stroke, si) => {
+    if (!stroke.length) return;
+    const col = COLORS[si % COLORS.length];
+    const active = si === ai;
+
+    // Path line
+    drX.beginPath();
+    drX.strokeStyle = col;
+    drX.lineWidth   = active ? 2.5 : 1.8;
+    drX.globalAlpha = active ? 1.0 : 0.55;
+    stroke.forEach((p,i) => {
+      const px = p.x*SZ, py = p.y*SZ;
+      i === 0 ? drX.moveTo(px,py) : drX.lineTo(px,py);
+    });
+    drX.stroke();
+
+    // Dots
+    stroke.forEach((p,i) => {
+      const px = p.x*SZ, py = p.y*SZ;
+      drX.globalAlpha = 1;
+      drX.beginPath();
+      drX.arc(px, py, i===0 ? 7 : 5, 0, Math.PI*2);
+      drX.fillStyle   = i===0 ? '#fff' : col;
+      drX.fill();
+      drX.strokeStyle = col; drX.lineWidth = 2;
+      drX.stroke();
+      // number label
+      drX.fillStyle = i===0 ? col : '#fff';
+      drX.font = 'bold 8px sans-serif';
+      drX.textAlign = 'center'; drX.textBaseline = 'middle';
+      drX.fillText(i+1, px, py);
+    });
+  });
+  drX.globalAlpha = 1;
+}
+
+// ═══════════════════════════════════════════
+// UI REFRESH
+// ═══════════════════════════════════════════
+function refreshUI() {
+  const ai = curStrks.length - 1;
+  document.getElementById('curStrkLabel').textContent = ai + 1;
+  document.getElementById('curPtLabel').textContent   = curStrks[ai].length;
+
+  // Stroke list
+  const el = document.getElementById('strokeListEl');
+  el.innerHTML = '';
+  curStrks.forEach((s,i) => {
+    const d = document.createElement('div');
+    d.className = 'stroke-item' + (i===ai ? ' cur' : '');
+    d.innerHTML = `<div class="sdot" style="background:${COLORS[i%COLORS.length]}"></div>
+                   Stroke ${i+1}: <span style="color:#ccc">${s.length} point${s.length!==1?'s':''}</span>`;
+    el.appendChild(d);
+  });
+
+  generateOutputs();
+}
+
+function updateDotBadges() {
+  LETTERS.forEach(l => {
+    const b = document.getElementById('lb-' + l.id);
+    if (!b) return;
+    const d = l.id === curId ? curStrks : (allData[l.id] || []);
+    const has = d.some(s => s.length > 0);
+    b.classList.toggle('has-data', has);
+  });
+}
+
+// ═══════════════════════════════════════════
+// CODE GENERATION
+// ═══════════════════════════════════════════
+function strokesFor(id) {
+  return (id === curId ? curStrks : (allData[id] || [[]])).filter(s => s.length > 0);
+}
+
+function dartFor(id) {
+  const l = LETTERS.find(x => x.id === id);
+  const strokes = strokesFor(id);
+  if (!strokes.length) return `// ${l?.tamil} — no strokes drawn yet`;
+  const lines = [`// ${l?.tamil} (${l?.rom})\nstrokes: [`];
+  strokes.forEach((s,si) => {
+    lines.push(`  [ // Stroke ${si+1}`);
+    s.forEach(p => lines.push(`    StrokePoint(x: ${p.x}, y: ${p.y}),`));
+    lines.push(`  ],`);
+  });
+  lines.push(`],`);
+  return lines.join('\n');
+}
+
+function generateOutputs() {
+  document.getElementById('dartOut').textContent = dartFor(curId);
+
+  const jdata = {};
+  LETTERS.forEach(l => { const s = strokesFor(l.id); if (s.length) jdata[l.id] = s; });
+  document.getElementById('jsonOut').textContent = JSON.stringify(jdata, null, 2);
+
+  const summary = LETTERS.map(l => {
+    const s = strokesFor(l.id);
+    const icon = s.length > 0 ? '✅' : '⬜';
+    return `${icon} ${l.tamil} (${l.rom}) — ${s.length} stroke${s.length!==1?'s':''}, ${s.flat().length} pts`;
+  });
+  document.getElementById('summOut').textContent = summary.join('\n');
+
+  updateDotBadges();
+}
+
+// ═══════════════════════════════════════════
+// COPY / EXPORT
+// ═══════════════════════════════════════════
+function copyDart() {
+  navigator.clipboard.writeText(document.getElementById('dartOut').textContent)
+    .then(() => flash('dSt','✅ Dart copied!'));
+}
+function copyJSON() {
+  navigator.clipboard.writeText(document.getElementById('jsonOut').textContent)
+    .then(() => flash('jSt','✅ JSON copied!'));
+}
+function exportJSON() {
+  saveToStorage();
+  const jdata = {};
+  LETTERS.forEach(l => { const s = strokesFor(l.id); if (s.length) jdata[l.id] = s; });
+  const blob = new Blob([JSON.stringify(jdata, null, 2)], {type:'application/json'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'tracenest_strokes.json'; a.click();
+  URL.revokeObjectURL(url);
+  flash('jSt','✅ Downloaded!');
+}
+
+function flash(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  setTimeout(() => el.textContent = '', 2500);
+}
+
+// ═══════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════
+init();
+</script>
+</body>
+</html>
